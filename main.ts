@@ -1,25 +1,33 @@
-// A working token-radar-01 entry (Node 22, standard library only).
-//
-// The program reads the sealed snapshot from /input/snapshot.json (or --input <file|dir>), scores every
-// pre-token protocol with the model in lib/model.ts, writes the ranked board to /output/board.json, and
-// copies this repository's dashboard/ and screenshots/ to /output. Last, it writes /output/dossier.json,
-// the summary the judge reads, with the vendored make.fun library.
-//
-// The dashboard is a static page, no framework and no network: dashboard/index.html, dashboard/app.css
-// and dashboard/app.js read /output/data.js, which this program writes from the same board. A starting
-// point, not a winner: it covers the watchlist, states the model and gives every protocol a farm plan.
-// Change the model, the page or the plan; keep the gate's shape.
-//
-// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
+/**
+ * Token Radar main entry point.
+ * 
+ * What it does:
+ * Reads the sealed snapshot, scores pre-token protocols with the radar-2 model in lib/model.ts,
+ * writes board.json, data.js, the dashboard, screenshots and dossier.json to the output directory.
+ * 
+ * I/O contract:
+ * --input <snapshot.json|directory> (defaults to /input)
+ * --output <directory> or MAKEFUN_OUTPUT_DIR environment variable (defaults to /output)
+ */
 
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { boardIssue, buildRadar, dataScript, parseSnapshot } from './lib/model.ts';
+import { boardIssue, buildRadar, dataScript, parseSnapshot, MODEL_VERSION } from './lib/model.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
+
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  process.stdout.write(
+    `Usage: node main.ts [options]\n\n` +
+    `Options:\n` +
+    `  --input <snapshot>   Path to snapshot file or directory (default: /input)\n` +
+    `  --output <dir>       Path to output directory (default: MAKEFUN_OUTPUT_DIR or /output)\n` +
+    `  --help, -h           Show this help message and exit\n`
+  );
+  process.exit(0);
+}
 
 /** The scorer's own caps (reference/gate.json): the text cap shapes the bytes, the rest refuse. */
 const TEXT_MAX_BYTES = 65_536;
@@ -42,6 +50,9 @@ if (!existsSync(inputFile)) {
 }
 const out = arg('output', process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
 
+// Make the run self-sufficient: create output directory recursively when it does not exist
+mkdirSync(out, { recursive: true });
+
 const snapshot = parseSnapshot(readFileSync(inputFile, 'utf8'));
 const { board, radar } = buildRadar(snapshot);
 const issue = boardIssue(board, snapshot);
@@ -50,7 +61,6 @@ if (issue !== null) {
   process.exit(1);
 }
 
-mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'board.json'), `${JSON.stringify({ rows: board })}\n`);
 writeFileSync(join(out, 'data.js'), dataScript(radar));
 
@@ -89,3 +99,6 @@ process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (3 files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
 );
+
+// Summary line to stderr: rows scored, watchlist count, model version
+process.stderr.write(`token radar summary: rows scored=${board.length}, watchlist count=${snapshot.watchlist.length}, model version=${MODEL_VERSION}\n`);
