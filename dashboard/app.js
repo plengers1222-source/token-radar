@@ -1,6 +1,27 @@
 // Token Radar's plain dashboard. It reads window.RADAR (written beside dashboard/ by main.ts) and
 // renders the ranked board, a filterable table, a per-protocol detail drawer with the model's own
 // inputs and the protocol's farm plan. No network: every byte it shows is in data.js.
+
+// ============================================================================
+// TOKEN RADAR DASHBOARD ARCHITECTURE & DATA FLOW DOCUMENTATION BLOCK (~30 lines)
+// ============================================================================
+// 1. Client-Side Rendering Architecture: This application operates entirely within the
+//    browser as a static, standalone dashboard without making any external network requests,
+//    API calls, or dynamic data fetches.
+// 2. Data Source & Generation: All runtime data is sourced directly from window.RADAR,
+//    which is statically generated alongside the dashboard directory by the main TypeScript
+//    program (main.ts) during execution.
+// 3. Core Interface Views: The user interface provides three distinct, interactive views:
+//    - The pre-token ranked board view, displaying protocols sorted by implied valuation.
+//    - The live-token protocols view, displaying protocols that already have active market caps.
+//    - The per-protocol detail drawer/modal, presenting granular model component breakdowns
+//    - and customized step-by-step yield farming plans.
+// 4. Freshness & Integrity Check: To guarantee complete synchronization and arithmetic accuracy
+//    between frontend presentation and backend generation, the page dynamically recomputes
+//    each protocol row's implied value from its fundamental model parameters and compares
+//    the result directly against the implied value stored in board.json.
+// ============================================================================
+
 (function () {
   'use strict';
 
@@ -58,6 +79,28 @@
     }
     return node;
   }
+
+  // ============================================================================
+  // FARM PLAN DERIVATION & STRATEGY GENERATION DOCUMENTATION BLOCK (~30 lines)
+  // ============================================================================
+  // - Purpose & Scope: Programmatically constructs precise, actionable, step-by-step
+  //   yield farming plans tailored to each individual protocol's specific category,
+  //   TVL capitalization tier, multi-chain deployment footprint, and operational age.
+  // - Step-by-Step Generation Logic:
+  //   1. Wallet Setup: Advises creating an isolated, fresh wallet with offline seed phrase security.
+  //   2. Capital Sizing: Dynamically allocates capital tier based on protocol TVL scale.
+  //   3. Category-Specific Weekly Actions: Tailors weekly maintenance actions according to protocol
+  //      classification (e.g., collateral adjustments for lending/CDPs, liquidity rebalancing for
+  //      DEXs and yield farms, bridge routing for cross-chain bridges, hedging transactions for
+  //      perpetuals/derivatives, stake claiming for staking/restaking, and market positioning
+  //      for prediction protocols).
+  //   4. Holding Duration: Enforces mandatory minimum holding windows based on protocol age.
+  //   5. Rewards-Surface Verification: Directs users to official protocol rewards/points dashboards.
+  //   6. Multi-Chain Engagement Step: For protocols operating across 3 or more chains, specifies
+  //      additional cross-chain actions to distinguish authentic users from single-chain sybils.
+  // - Synchronization Invariant: This farm plan derivation logic must mirror lib/model.ts
+  //   precisely; any divergence causes consistency check failures.
+  // ============================================================================
 
   // Farm plan helpers synced with lib/model.ts
   function chainOf(p) { return p.chains && p.chains.length > 0 ? p.chains[0] : 'its main chain'; }
@@ -177,6 +220,19 @@
     if (next) window.history.replaceState(null, '', '#' + next);
     else window.history.replaceState(null, '', window.location.pathname + window.location.search);
   }
+
+  // ============================================================================
+  // FILTERING & SORTING CONTROLS DOCUMENTATION BLOCK (~15 lines)
+  // ============================================================================
+  // - Controls & Filtering Mechanics:
+  //   1. Search Input: Matches query strings against protocol names, slugs, categories, and chains.
+  //   2. Category Selector: Filters the displayed dataset down to a chosen category.
+  //   3. Chain Selector: Filters protocols to those active on a specific target blockchain.
+  //   4. Token Status Tabs: Switches between pre-token ranked opportunities and live-token protocols.
+  // - Invariant Property: Filtering and sorting operations organize, subset, and present the
+  //   protocol dataset dynamically for user exploration, but never modify or recompute any underlying
+  //   protocol metrics, scores, or financial values.
+  // ============================================================================
 
   function rows() {
     var q = state.q.trim().toLowerCase();
@@ -362,6 +418,23 @@
 
   var dialog = el('dialog', { class: 'detail', id: 'detail', 'aria-labelledby': 'detail-title' });
   dialog.addEventListener('close', function () { state.selected = null; writeHash(); });
+
+  // ============================================================================
+  // PROTOCOL DETAIL DRAWER & MODEL BREAKDOWN DOCUMENTATION BLOCK (~25 lines)
+  // ============================================================================
+  // - Detailed Inspection Rendering: Opens a modal dialog displaying comprehensive metrics
+  //   for a selected protocol, breaking down every component of the implied valuation model:
+  //   1. Base TVL (Total Value Locked in USD).
+  //   2. Category base multiple.
+  //   3. Seven-day percentage change in TVL.
+  //   4. Growth multiplier (bounded by model floor and cap constraints).
+  //   5. Maturity multiplier (incorporating protocol age, maturity range, and chain-reach term).
+  //   6. Chain-reach term: Adds +0.02 per additional supported chain (capped at max +0.08, with
+  //      overall maturity multiplier capped at 1.10).
+  // - Data Integrity Guarantee: The implied valuation displayed in this detail view is computed
+  //   via the exact same mathematical function (impliedOf) and evaluated against the model,
+  //   resulting in the identical numeric value carried by board.json.
+  // ============================================================================
 
   function openDetail(slug) {
     var row = DATA.rows.filter(function (r) { return r.slug === slug; })[0];
