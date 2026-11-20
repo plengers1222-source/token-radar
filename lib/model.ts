@@ -1,3 +1,36 @@
+// ============================================================================
+// TOKEN RADAR-2 DESIGN & ARCHITECTURAL SPECIFICATION
+// ============================================================================
+//
+// 1. Implied Value Definition:
+//    Implied value represents the fundamental valuation estimate for pre-token
+//    protocols, derived from TVL, category-adjusted revenue multiples, growth
+//    momentum, age maturity, and multi-chain expansion.
+//
+// 2. Category Multiple Rationale:
+//    Different protocol categories capture fee revenue at varying rates (e.g.,
+//    perpetuals retain high direct fee revenue, while stablecoins or bridges have
+//    different yield capture profiles). Category multiples assign realistic FDV/TVL
+//    baselines accordingly.
+//
+// 3. Growth Term Clamping:
+//    The 7-day growth percentage is strictly clamped between -60% and +120% to
+//    prevent short-term market noise, pump-and-dump volatility, or data spikes
+//    from disproportionately dominating fundamental ranking positions.
+//
+// 4. Maturity & Reach Rewards:
+//    Maturity rewards protocol age (longevity) and multi-chain footprint up to a
+//    capped multiplier (1.10), acknowledging survival resilience and wider distribution.
+//
+// 5. Live-Token Protocols Set Aside:
+//    Protocols with existing traded tokens are excluded from model scoring because
+//    market capitalization already reflects public price discovery.
+//
+// 6. Deterministic Execution Guarantee:
+//    All calculations are strictly pure functions operating on immutable snapshots
+//    and explicit model constants, ensuring fully deterministic evaluation results.
+// ============================================================================
+
 // The token radar's model: one snapshot of the protocol universe in, one ranked board out.
 //
 // Implied value follows from the snapshot's figures and category-adjusted models:
@@ -57,6 +90,19 @@ export const MODEL: ModelConstants = {
   unknown_age_days: 365,
 };
 
+/**
+ * Per-category fee capture reasoning and multiple derivation:
+ * - Perpetuals & Derivatives (0.80): High direct fee capture per dollar of TVL.
+ * - Prediction Markets (1.00): High volume-to-TVL velocity and robust fee take rates.
+ * - DEXes (0.60): Core swap fee capture distributed to liquidity providers/protocol.
+ * - CDPs (0.40): Collateralized debt positions capturing stability fees.
+ * - Lending (0.35) & RWA (0.35): Steady interest spread capture on secured loans.
+ * - Bridges (0.30), Liquid Staking (0.30), Restaking (0.30), Curators/Allocators (0.30),
+ *   Insurance (0.30): Infrastructure layer take rates and delegation fees.
+ * - Yield (0.25): Yield aggregation margin capture.
+ * - Stablecoins (0.20): Lower margin yield spread on reserves.
+ * Each multiple reflects realistic sustainable revenue accrual relative to TVL.
+ */
 /** Category-adjusted base multiples (FDV/TVL-style, conservative). */
 export const CATEGORY_MULTIPLES: Record<string, number> = {
   'perpetual': 0.80,
@@ -177,7 +223,14 @@ function finite(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
-/** A whole day count from `from` to `to`, clamped at zero; null when either date is absent or bad. */
+/**
+ * Computes the whole day count from protocol listing date to snapshot date.
+ * 
+ * @param asOf - The snapshot reference date string (YYYY-MM-DD).
+ * @param listedAt - The protocol listing date string or null.
+ * @returns Number of active days clamped at zero, or null if dates are invalid/missing.
+ * Owns edge cases where listing date is in the future or unparsable.
+ */
 export function ageDays(asOf: string, listedAt: string | null): number | null {
   if (listedAt === null) return null;
   const a = Date.parse(`${asOf}T00:00:00Z`);
@@ -186,7 +239,14 @@ export function ageDays(asOf: string, listedAt: string | null): number | null {
   return Math.max(0, Math.floor((a - b) / DAY_MS));
 }
 
-/** Determine the base multiple for a protocol category (case-insensitive substring match, longest key wins). */
+/**
+ * Determines the valuation base multiple for a protocol category.
+ * 
+ * @param category - The protocol category string or null.
+ * @param defaultMultiple - Fallback multiple if category is unmatched.
+ * @returns The matched category multiple using case-insensitive longest-key matching.
+ * Owns fallbacks for unknown or null categories.
+ */
 export function categoryMultiple(category: string | null, defaultMultiple: number): number {
   if (!category) return defaultMultiple;
   const cat = category.toLowerCase();
@@ -203,7 +263,15 @@ export function categoryMultiple(category: string | null, defaultMultiple: numbe
   return bestMatchMultiple;
 }
 
-/** The three multipliers and the implied value one protocol gets under `model`. */
+/**
+ * Calculates the three core multipliers and final implied value for a protocol.
+ * 
+ * @param protocol - The snapshot protocol record.
+ * @param asOf - The snapshot date string.
+ * @param model - The active model constants.
+ * @returns Object containing implied value, growth percentage, multipliers, age, and base multiple.
+ * Owns clamping of growth (-60 to 120) and capping of maturity (max 1.10).
+ */
 export function impliedValue(protocol: SnapshotProtocol, asOf: string, model: ModelConstants): { implied: number; growthPct: number; growthMult: number; maturityMult: number; age: number | null; baseMultiple: number } {
   const age = ageDays(asOf, protocol.listed_at);
   const baseMultiple = categoryMultiple(protocol.category, model.base_multiple);
@@ -222,12 +290,24 @@ export function impliedValue(protocol: SnapshotProtocol, asOf: string, model: Mo
 /** DefiLlama's version-marker rule: a name ending in a release is a pool of another protocol. */
 const VERSIONED = /\s(V\d+(\.\d+)?|v\d+(\.\d+)?|\d+\.\d+)$/;
 
-/** Whether a protocol records no token at all. */
+/**
+ * Checks whether a protocol records no issued token (pre-token status).
+ * 
+ * @param p - The snapshot protocol entry.
+ * @returns True if market cap, gecko id, and symbol are all null.
+ * Owns detection of unlaunched protocols eligible for radar scoring.
+ */
 export function isPreToken(p: SnapshotProtocol): boolean {
   return p.mcap_usd === null && p.gecko_id === null && p.symbol === null;
 }
 
-/** Whether a protocol is one the board may rank: pre-token, not an exchange, not a versioned pool. */
+/**
+ * Determines whether a protocol is eligible for ranking on the pre-token board.
+ * 
+ * @param p - The snapshot protocol entry.
+ * @returns True if pre-token, not a CEX, and not a versioned pool variant.
+ * Owns filtering out exchanges and versioned pool duplicates.
+ */
 export function isRankable(p: SnapshotProtocol): boolean {
   return isPreToken(p) && p.category !== 'CEX' && !VERSIONED.test(p.name);
 }
@@ -245,7 +325,14 @@ export interface BoardSummary {
   live_size: number;
 }
 
-/** The protocols the board ranks, strongest first, with ranks 1..n. */
+/**
+ * Builds and ranks the complete pre-token board from watchlist and early radar.
+ * 
+ * @param snapshot - The full protocol snapshot document.
+ * @param model - Optional model constants (defaults to MODEL).
+ * @returns Array of ranked BoardRow objects sorted by implied value descending.
+ * Owns watchlist integration, early radar TVL slicing, sorting, and ranking assignment.
+ */
 export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): BoardRow[] {
   const index = bySlug(snapshot.protocols);
   const chosen = new Map<string, SnapshotProtocol>();
@@ -294,7 +381,13 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
 
 const round4 = (n: number): number => Math.round(n * 1e4) / 1e4;
 
-/** A step as one string: its action, then its cost and time, within the gate's 20..600 characters. */
+/**
+ * Formats a farm step into a single standardized string within length constraints.
+ * 
+ * @param step - The FarmStep object containing text, cost, and time.
+ * @returns Formatted step string strictly between 20 and 600 characters.
+ * Owns truncation and padding guarantees for UI rendering.
+ */
 export function stepText(step: FarmStep): string {
   let s = `${step.text} Cost: ${step.cost}. Time: ${step.time}.`;
   if (s.length > 600) s = `${s.slice(0, 596)}...`;
@@ -437,7 +530,13 @@ export function farmSteps(p: SnapshotProtocol, age: number | null): FarmStep[] {
   ];
 }
 
-/** The live-token protocols, by market cap, for the dashboard's Live token view. */
+/**
+ * Extracts and sorts live-token protocols by market cap for the dashboard.
+ * 
+ * @param snapshot - The full protocol snapshot document.
+ * @returns Array of LiveRow records sorted by market cap descending.
+ * Owns filtering out pre-token entries and CEX categories.
+ */
 export function liveRows(snapshot: Snapshot): LiveRow[] {
   return snapshot.protocols
     .filter((p) => !isPreToken(p) && p.category !== 'CEX')
@@ -454,7 +553,13 @@ export function liveRows(snapshot: Snapshot): LiveRow[] {
     }));
 }
 
-/** A board row's compact form for data.js, with the farm plan generated in the page. */
+/**
+ * Converts a full BoardRow into a compact RadarRow for client-side rendering.
+ * 
+ * @param row - The detailed BoardRow object.
+ * @returns Compact RadarRow containing essential metrics and multipliers.
+ * Owns data payload reduction for dashboard performance.
+ */
 export function radarRow(row: BoardRow): RadarRow {
   return {
     rank: row.rank,
@@ -474,7 +579,14 @@ export function radarRow(row: BoardRow): RadarRow {
   };
 }
 
-/** Everything the dashboard renders, from the snapshot. */
+/**
+ * Compiles all data required by the dashboard: ranked board, live set, and metadata.
+ * 
+ * @param snapshot - The protocol snapshot document.
+ * @param model - Optional model constants.
+ * @returns Object containing board array and RadarData payload.
+ * Owns aggregation of board, live rows, and sizing statistics.
+ */
 export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): { board: BoardRow[]; radar: RadarData } {
   const board = buildBoard(snapshot, model);
   const live = liveRows(snapshot);
@@ -495,7 +607,14 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
   return { board, radar };
 }
 
-/** The snapshot out of a file's text, refused unless it is the shape the model scores. */
+/**
+ * Parses and validates raw JSON text into a strictly typed Snapshot object.
+ * 
+ * @param text - Raw JSON string content of snapshot.json.
+ * @returns Validated Snapshot data structure.
+ * @throws SnapshotError if JSON parsing fails or schema validation fails.
+ * Owns rigorous structural integrity checks for incoming data.
+ */
 export function parseSnapshot(text: string): Snapshot {
   let raw: unknown;
   try {
@@ -538,7 +657,14 @@ export function parseSnapshot(text: string): Snapshot {
   };
 }
 
-/** Why a board is not one the gate will take, or null: coverage, ranks, order, one shared implied value, and farm steps. */
+/**
+ * Validates board integrity and returns a descriptive error string or null if valid.
+ * 
+ * @param board - Array of ranked BoardRow records.
+ * @param snapshot - The reference snapshot document.
+ * @returns String describing any structural or ordering flaw, or null if flawless.
+ * Owns coverage verification, rank sequencing, and sorting validation.
+ */
 export function boardIssue(board: BoardRow[], snapshot: Snapshot): string | null {
   const slugs = new Set(board.map((r) => r.slug));
   const missing = snapshot.watchlist.filter((s) => !slugs.has(s));
@@ -558,7 +684,13 @@ export function boardIssue(board: BoardRow[], snapshot: Snapshot): string | null
   return null;
 }
 
-/** A compact data.js: the dashboard's whole dataset as one script, no fetch and no network. */
+/**
+ * Serializes radar data into a global JavaScript assignment script for the browser.
+ * 
+ * @param radar - The complete RadarData payload object.
+ * @returns JavaScript string assigning window.RADAR.
+ * Owns static script generation for frontend zero-fetch loading.
+ */
 export function dataScript(radar: RadarData): string {
   return `window.RADAR=${JSON.stringify(radar)};\n`;
 }

@@ -1,0 +1,85 @@
+# Token Radar
+An entry for the make.fun token-radar-01 competition (https://make.fun/c/token-radar-01).
+
+## Overview
+Token Radar is a deterministic analytics engine and static dashboard generator designed for the `token-radar-01` competition on make.fun. It ingests sealed DefiLlama protocol snapshots, applies the rigorous `radar-2` quantitative scoring model across hundreds of pre-token protocols, and produces a complete distribution artifact including ranked boards, dossiers, screenshots, and an interactive web dashboard.
+
+## What It Does
+1. **Sealed Snapshot Processing**: Ingests snapshot data containing up to 758 protocols, validating structure, schema conformance, floor TVL thresholds ($50M default), and watchlist inclusion.
+2. **Implied Value Ranking**: Computes projected network valuation for pre-token protocols using TVL, category-adjusted multiples, growth trends, protocol maturity, and multi-chain reach.
+3. **Deterministic Farm Plan Generation**: Generates actionable, six-step farming instructions tailored specifically to each protocol's category, capital size, age, and chain deployment count.
+4. **Artifact Export**: Writes structured JSON output (`board.json`, `dossier.json`), injects script data (`data.js`), updates the static dashboard (`dashboard/`), and captures automated verification screenshots (`screenshots/`).
+
+## The Radar-2 Model
+The core valuation model evaluates protocols through the formula:
+`implied = TVL x category multiple x growth multiplier x maturity-and-reach multiplier`
+
+### Category Multiples
+Different protocol architectures exhibit distinct fee capture efficiency and token value accrual mechanics. The model assigns conservative, category-adjusted base multiples:
+- **Prediction Markets**: `1.00`
+- **Perpetual / Derivative**: `0.80`
+- **DEXes**: `0.60`
+- **CDP**: `0.40`
+- **Lending**: `0.35`
+- **RWA**: `0.35`
+- **Bridge / Liquid Staking / Restaking / Curator / Allocator / Insurance**: `0.30`
+- **Yield**: `0.25`
+- **Default**: `0.25`
+- **Stablecoin Infrastructure**: `0.20`
+
+### Multipliers & Adjustments
+- **Growth Multiplier**: Derived from 7-day TVL percentage change, strictly clamped between `-60%` and `+120%`, scaled by the growth weight constant (`0.5`).
+- **Maturity Multiplier**: Combines protocol age in days (with unknown age fallback) against a 1095-day maturity curve, plus `+0.02` per extra chain beyond the first (maximum `+0.08`), capped at an absolute maximum of `1.10`.
+
+### Why Multiples Differ by Category
+Token value accrual depends heavily on economic design. Protocols capturing direct protocol fees (such as perpetual exchanges and prediction markets) return substantial cashflows to tokenholders, justifying higher valuation multiples. Conversely, stablecoin infrastructure and generic yield aggregators capture thin margins or rely on commodity liquidity, warranting more conservative multiples.
+
+## Farm Plan Derivation
+Every ranked protocol receives a tailored, six-step execution guide:
+1. **Wallet Setup**: Fresh wallet isolation with offline seed phrase and initial gas under $3.
+2. **Core Action**: Category-tailored capital deployment scaled by TVL tier ($50 to $250).
+3. **Weekly Maintenance**: Ongoing operational cadence (re-balancing, position adjustments, or reward claims).
+4. **Duration**: Holding horizon (30 to 60 days) linked to protocol age to ensure multi-snapshot qualification.
+5. **Rewards Surface**: Direct navigation link to official points, seasons, or allocation pages.
+6. **Multi-Chain Step**: Secondary chain deployment for protocols spanning $\ge 3$ chains, or detailed transaction logging.
+
+### Category-Specific Actions
+- **Lending / CDP**: Supply or borrow USDC/collateral and maintain healthy collateral ratios.
+- **DEX / Yield**: Provide liquidity to primary pools and rebalance periodically.
+- **Perpetual / Derivative**: Deposit margin and open hedged positions.
+- **Prediction Markets**: Fund and participate in active outcome markets.
+- **Bridges**: Bridge assets and utilize destination liquidity.
+
+## How to Run
+Requires Node.js version 22.18 or higher.
+```bash
+mkdir -p out
+MAKEFUN_OUTPUT_DIR=out node main.ts --input ../input/snapshot.json
+node main.ts --help
+```
+
+### CLI Arguments & Options
+- `--input <path>`: Path to the JSON snapshot file.
+- `--output <path>`: Output directory override (alternative to `MAKEFUN_OUTPUT_DIR`).
+- `--help`: Display CLI usage instructions and model version info.
+
+## Generated Outputs
+- `board.json`: Fully ranked pre-token board with computed scores and farm steps.
+- `dossier.json`: Comprehensive underlying analysis and metadata.
+- `data.js`: In-memory window dataset supporting the static web interface.
+- `dashboard/`: Static HTML/CSS/JS application for interactive exploration.
+- `screenshots/`: Automated visual captures (`1-board.png`, `2-detail.png`, `3-filtered.png`).
+
+## File Map
+- `main.ts`: CLI entry point, argument parsing, pipeline orchestration, and artifact writing.
+- `lib/model.ts`: Pure TypeScript domain logic, valuation algorithms, and farm plan generators.
+- `dashboard/`: Zero-network standalone web interface (`index.html`, `app.js`, `app.css`).
+- `vendor/makefun-board.ts`: Vendored competition kit utility functions.
+- `screenshots/`: Automated Playwright/puppeteer capture output files.
+- `tools/shoot.mjs`: Script for headless browser screenshot rendering.
+
+## Reading the Board
+Implied value is a quantitative valuation model rather than a guaranteed market price or token launch valuation. Live-token protocols already possessing active market caps are intentionally set aside in a separate view rather than scored alongside pre-token protocols.
+
+## License
+MIT
