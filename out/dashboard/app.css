@@ -98,6 +98,11 @@ tbody tr[data-selected="true"] { background: color-mix(in srgb, var(--accent) 8%
 .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
 .model { margin-top: var(--step-4); padding: var(--step-5); display: grid; gap: var(--step-3); }
+
+tr.rank-1 td:first-child { font-weight: 700; color: var(--accent); }
+tr.rank-2 td:first-child { font-weight: 600; color: var(--ink); }
+tr.rank-3 td:first-child { font-weight: 500; color: var(--muted); }
+
 .formula { font-family: var(--font-num); font-size: 13px; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
 .empty { padding: var(--step-7) var(--step-5); text-align: center; display: grid; gap: var(--step-3); justify-items: center; }
 .empty p { color: var(--muted); }
