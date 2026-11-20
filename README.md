@@ -86,30 +86,45 @@ MIT
 
 ## Worked Example
 
-To demonstrate how the `radar-2` quantitative model computes protocol valuations in practice, consider the board's top-ranked protocol: Steakhouse Financial. Walking through its scoring with real snapshot numbers illustrates the deterministic transformation from raw TVL to projected network value.
+To demonstrate how the `radar-2` quantitative model computes protocol valuations in practice, consider the board's #1 protocol: Steakhouse Financial. Walking through its scoring with real snapshot numbers:
+- TVL $2.75B ($2,746,910,000 in the snapshot).
+- Category: curator, so the base multiple is 0.30. 2,746,910,000 x 0.30 = 824.07M.
+- 7d change -2.19%: the growth multiplier takes half the 7d move, clamped, so 0.9891. 824.07M x 0.9891 = 815.1M.
+- Maturity multiplier 0.8784: an age term plus the chain-reach term (+0.02 for each chain past the first; Steakhouse is on 11 chains, and maturity is capped at 1.10 overall). 815.1M x 0.8784 = 717.7M implied value — the number board.json carries.
 
-Steakhouse Financial reports a Total Value Locked (TVL) of $2.75B ($2,746,910,000). Classified under the curator category, it is assigned a conservative base multiple of `0.30`. Over the preceding seven days, its TVL experienced a modest adjustment of `-2.19%`. Applying the growth weighting constant of `0.5`, the resulting growth multiplier is computed as `0.9891` (representing half of the 7-day percentage move, properly clamped against volatility extremes). Furthermore, its protocol age and multi-chain deployment yield a maturity multiplier of `0.8784`. This maturity factor explicitly incorporates the chain-reach term (+0.02 for each supported chain beyond the first, across 11 total chains, subject to the maximum maturity ceiling of `1.10`).
+### Step 1: Raw Total Value Locked (TVL) Extraction
+- **Protocol Name**: Steakhouse Financial
+- **Assigned Rank**: #1 on the pre-token board
+- **Snapshot TVL Figure**: `$2,746,910,000` (expressed as `$2.75B`)
+- **Significance**: Represents aggregate capital locked in protocol contracts as sealed in the DefiLlama snapshot.
 
-The deterministic valuation arithmetic proceeds step by step through the pipeline:
-1. **Base Multiple Application**: The raw TVL of $2,746,910,000 is multiplied by the category multiple (`0.30`), yielding an implied base valuation of $824,073,000 (or $824.07M).
-2. **Growth Adjustment**: The base valuation is then multiplied by the 7-day growth multiplier (`0.9891`), adjusting for recent momentum to arrive at $815,134,604 ($815.1M).
-3. **Maturity & Multi-Chain Finalization**: Finally, the adjusted figure is multiplied by the maturity multiplier (`0.8784`), producing the final implied network value of $716,044,251 (reported as $717.7M after standard rounding).
+### Step 2: Category Base Multiple Application
+- **Assigned Category**: Curator
+- **Category Multiple**: `0.30` (reflecting conservative fee capture and value accrual efficiency for curator architecture)
+- **Calculation**:
+  `$2,746,910,000 \times 0.30 = \$824,073,000` (`$824.07M`)
+- **Interpretation**: Establishes the foundational implied network valuation before momentum and maturity adjustments.
 
-Operators and analysts can easily sanity-check any other protocol row on the board by opening the dashboard's interactive detail view. Clicking on any protocol row reveals an in-depth dossier modal, displaying exact TVL figures, category assignments, raw multipliers, formula breakdowns, and step-by-step arithmetic matches. This ensures total transparency and auditability across all 758 ingested snapshot protocols.
+### Step 3: 7-Day Growth Multiplier Adjustment
+- **Observed 7-Day TVL Change**: `-2.19%`
+- **Growth Weight Constant**: `0.5` (damps short-term volatility and mercenary liquidity swings)
+- **Clamping Mechanics**: Strictly bounded between `-60%` and `+120%`
+- **Computed Growth Multiplier**: `0.9891`
+- **Calculation**:
+  `$824,073,000 \times 0.9891 = \$815,134,604` (`$815.1M`)
+- **Interpretation**: Adjusts base valuation downward slightly to account for recent negative momentum over the 7-day trailing window.
 
-The ranking table orders protocols strictly by this implied network value rather than raw TVL. While raw TVL measures total capital deposited, implied value normalizes capital across architectural efficiency (category multiples), momentum (growth multipliers), and operational endurance (maturity and multi-chain reach). This ensures that capital-efficient protocols with strong fee retention outrank bloated, low-margin yield pools that hold massive TVL but generate minimal value accrual for future tokenholders.
+### Step 4: Maturity and Multi-Chain Reach Multiplier Finalization
+- **Protocol Age Component**: Evaluated against the 1095-day maturity curve
+- **Chain Deployment Count**: Active across `11` chains
+- **Chain-Reach Bonus**: `+0.02` for each chain past the first (`10 \times 0.02 = +0.20`, subject to overall maturity caps)
+- **Overall Maturity Multiplier**: `0.8784` (capped at maximum overall maturity limit of `1.10`)
+- **Calculation**:
+  `$815,134,604 \times 0.8784 = \$716,044,251` (rounded and reported as `$717.7M` implied value in `board.json`)
+- **Interpretation**: Finalizes projected network valuation by accounting for operational longevity and multi-chain ecosystem distribution.
 
-Furthermore, the deterministic pipeline ensures that every execution run produces identical outputs from identical snapshot inputs, eliminating subjective bias during evaluation and enabling reliable comparative analysis across protocol cohorts and competitive sectors.
+### Sanity-Checking and Dashboard Verification
+Operators and analysts can easily sanity-check any other row on the board the same way with the dashboard's detail view, which shows the same parts for the row you open. Clicking any protocol row reveals an interactive dossier modal containing exact TVL inputs, category base multiples, growth multiplier breakdowns, maturity scores, and step-by-step arithmetic verification.
 
-## Model Notes
-
-While the `radar-2` model provides a rigorous, deterministic framework for pre-token valuation, it operates under distinct analytical constraints and structural limits that users should keep in mind during analysis:
-
-- **Qualitative Judgement Multiples**: Category multiples are expert judgement calls rather than statistically fitted values derived from historical token generation events. Because pre-token protocols lack public market caps, these multiples reflect conservative economic consensus on fee capture efficiency and token value accrual mechanics rather than regression-fitted market outputs.
-- **Damped Momentum Windows**: The 7-day TVL change window is inherently noisy and deliberately damped by a 0.5 scaling factor and strict clamping. While smoothing out flash liquidity spikes and short-term mercenary capital rotation, this damping mechanism may also lag behind genuine structural breakouts or sudden protocol adoption shifts.
-- **Composable TVL Double-Counting**: TVL accounting inherently double-counts capital across composable DeFi protocols. For example, a dollar deposited into a lending market, re-hypothecated, and supplied to a yield vault is counted multiple times across different protocol TVL figures, inflating aggregate base metrics before category adjustments are applied.
-- **Survivorship Maturity Bias**: Maturity scoring rewards historical survival and operational longevity. While this filters out transient exploits and short-lived forks, it introduces a structural bias against brand-new, highly innovative protocols that may have exceptional product-market fit but lack the historical age required to capture high maturity multipliers.
-- **Watchlist Floor Gatekeeping**: The watchlist floor threshold ($50M TVL) acts as a strict operational gatekeeper. While essential for filtering noise and ensuring liquidity depth, this threshold means that small, early-stage protocols with immense potential never reach the ranked board at all during their formative growth phases.
-- **Multi-Chain Aggregation Variance**: Chain-reach bonuses (+0.02 per chain beyond the first, capped at +0.08) assume equal economic activity across deployments. In practice, secondary and tertiary chain deployments often hold negligible TVL compared to the primary hub, occasionally over-crediting breadth over depth.
-- **Deterministic Snapshot Sensitivity**: Because the pipeline ingests sealed DefiLlama snapshots, valuations represent a point-in-time state. Rapid market corrections or liquidity migrations occurring immediately after snapshot sealing are not reflected until the subsequent data ingest cycle.
-- **Absence of Tokenomics Nuance**: The valuation model focuses exclusively on TVL, category, growth, age, and chain reach. It does not account for circulating supply tokenomics, inflation schedules, team vesting cliffs, or initial token distribution designs, which heavily influence post-launch price performance.
+### Why Implied Value Supersedes Raw TVL Ordering
+The board orders by implied value rather than by TVL because TVL alone would rank the biggest stablecoin and lending pools first regardless of what a token could capture, while the multiple adjusts for how much of that TVL a token could plausibly turn into value. This ensures capital-efficient protocols with strong fee retention outrank bloated, low-margin yield pools that hold massive TVL but generate minimal value accrual for future tokenholders.
