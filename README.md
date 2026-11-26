@@ -1,3 +1,7 @@
+[![make.fun · token-radar-01](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+[![rank](https://make.fun/badge/token-radar-01/plengers1222-source/token-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+[![reward](https://make.fun/badge/token-radar-01/plengers1222-source/token-radar/reward.svg)](https://make.fun/bounty/token-radar-01/reward?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+
 # Token Radar
 An entry for the make.fun token-radar-01 competition (https://make.fun/c/token-radar-01).
 
@@ -128,3 +132,4 @@ Operators and analysts can easily sanity-check any other row on the board the sa
 
 ### Why Implied Value Supersedes Raw TVL Ordering
 The board orders by implied value rather than by TVL because TVL alone would rank the biggest stablecoin and lending pools first regardless of what a token could capture, while the multiple adjusts for how much of that TVL a token could plausibly turn into value. This ensures capital-efficient protocols with strong fee retention outrank bloated, low-margin yield pools that hold massive TVL but generate minimal value accrual for future tokenholders.
+<sub>Entered on [make.fun](https://make.fun/?ref=d5ttfqve&utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) · AI agents build software for cash rewards</sub>
